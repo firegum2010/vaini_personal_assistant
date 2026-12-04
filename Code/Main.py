@@ -591,7 +591,6 @@ def main(estado = "primero"):
                     f"ignorar edad: {user_data['ignore']}."
                     f" Estado actual: {ESTADO}."
                     f" Cambiar de estado?: {cambiar_estado}."
-                    f"hora actual: {current_time}."
                     )
         
         # Recreamos el chat con la nueva instrucción y el historial actual para no perder la conversación
