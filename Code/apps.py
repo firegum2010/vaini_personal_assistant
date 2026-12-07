@@ -1,6 +1,8 @@
 import subprocess
 import difflib
 import os
+#archivo de seguridad para bloquear el acceso a abrir apps
+import seguridad
 
 RUTAS_PARA_BUSCAR = [
     "/usr/share/applications",
@@ -87,6 +89,8 @@ def abrir_app(nombre_app: str) -> str:
     Pasa el nombre de la app, preferiblemente en inglés como aparece en el sistema
     (por ejemplo: Calculator, Settings, VLC, Spotify, Firefox).
     """
+    if seguridad.bloqueado:
+        return seguridad.MENSAJE_BLOQUEO
     ruta_app = buscar_app(apps_disponibles, nombre_app)
     if not ruta_app:
         return f"No encontré la aplicación '{nombre_app}'."

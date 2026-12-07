@@ -8,3 +8,9 @@ chat_history.json
 try_mic.py
 .venv/
 chat_history_*.json
+chat_history_tercero.json
+chat_history_segundo.json
+chat_history_cuarto.json
+chat_history_quinto.json
+voces/
+*.wav

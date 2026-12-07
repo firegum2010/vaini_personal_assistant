@@ -8,3 +8,8 @@ pytesseract
 pypdf
 python-docx
 pillow
+requests 
+beautifulsoup4 
+trafilatura
+playerctl
+piper-tts
