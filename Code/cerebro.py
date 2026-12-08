@@ -58,7 +58,7 @@ MODELOS = [
 # errores que son culpa del MODELO (no de tu mensaje): con estos se pasa al siguiente
 ERRORES_DE_MODELO = (500, 503, 429, 404)
 EMBED_MODEL_NAME = "gemini-embedding-001"
-#Frase activadora para que la IA sepa que es un prompt de voz y no de texto, y responda con voz usamos varias frases pues es dificl que google entienda aveces
+
 
 ESTADO = "primero" # el ESTADO inicial de la app, puede ser primero, segundo, tercero, cuarto o quinto
 CODIGOS_ESTADOS = [
@@ -451,8 +451,34 @@ def hay_internet():
         return True
     except OSError:
         return False
+@contextmanager
+def silenciar_stderr():
+    # ALSA/JACK escriben en el canal de errores del sistema (descriptor 2), no en el de Python
+    sys.stderr.flush()
+    copia = os.dup(2)
+    nulo = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(nulo, 2)
+        yield
+    finally:
+        os.dup2(copia, 2)
+        os.close(copia)
+        os.close(nulo)
+
 # funcion de escuchar r siendo el reconocedor de voz y source siendo el micrófono,
 #  y configurando el microfono para escuchar y reconocer la voz del usuario, y devolviendo el texto reconocido
+def escuchar():
+    r = sr.Recognizer()
+    with silenciar_stderr():
+        with sr.Microphone() as source:
+            r.adjust_for_ambient_noise(source, duration=1)
+            audio = r.listen(source)
+    try:
+        return r.recognize_google(audio, language="es-ES")
+    except sr.UnknownValueError:
+        return ""
+    except sr.RequestError:
+        return ""
 #algo para quitar los primpt de voz de la IA, para que no se confunda y no repita lo que dice la IA
 def detectar_url(texto):
     patron = r'https?://[^\s]+|www\.[^\s]+'
