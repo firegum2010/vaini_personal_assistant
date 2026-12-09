@@ -94,7 +94,11 @@ VOZ_PIPER_EN = "en_US-amy-medium"
 VOZ_ES = "es-419+f3"
 VOZ_EN = "en-us+f3"
 VELOCIDAD_VOZ = 150
-#funciones de reconocer patrones 
+#funcion para poder mostrar que el sistema esta trabajando
+def avisar(mensaje):
+    pass                      # por defecto no hace nada
+
+
 def _patron_codigo(codigo):
     # "3*3*3/" -> acepta también "3 * 3 * 3 /", "3\*3\*3/" (markdown escapado) y envuelto en negrita **...**
     partes = codigo.rstrip("/").split("*")
@@ -134,7 +138,7 @@ def cargar_chat():
         with open(archivo, "r", encoding="utf-8") as f:
             chat_history_json = json.load(f)
     except (json.JSONDecodeError, OSError):
-        print(f"(No pude leer {archivo}, empiezo con el chat vacío)")
+        avisar(f"No pude leer {archivo}, empiezo con el chat vacío.")
         return []
     historial = []
     for mensaje in chat_history_json:
@@ -254,11 +258,12 @@ def enviar_con_fallback(client, chat, instruccion, mensaje):
             chat_nuevo = crear_chat(client, modelo, instruccion, historial)
             respuesta = chat_nuevo.send_message(mensaje)
             if modelo != MODELOS[0]:
-                print(f"(respondió {modelo})")
+                avisar(f"El modelo {MODELOS[0]} dio error, se usó {modelo} como respaldo.")
+                 # responde con otro modelo de respaldo, no el principal
             return respuesta, chat_nuevo
         except errors.APIError as e:
             if e.code in ERRORES_DE_MODELO:
-                print(f"[{modelo} no disponible ({e.code}), probando otro...]")
+                avisar(f"El modelo {modelo} no está disponible (error {e.code}), probando otro...")
                 time.sleep(1)
                 continue
             raise   # otro error (clave mala, mensaje inválido...): cambiar de modelo no lo arregla
@@ -362,7 +367,7 @@ def leer_archivos(ruta):
                 return texto
             
         except Exception as e:  
-            print(f"Error al leer el archivo: {e}")
+            avisar(f"Error al intentar leer el archivo: {e}")
             return "No se pudo leer el archivo."
     else:
         return "Tipo de archivo no soportado."
@@ -393,12 +398,12 @@ def _hablar_piper(texto, voz):
              "-f", ruta_wav, "--", texto],
             capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
-            print(f"(Piper falló: {r.stderr.strip()[-200:]})")
+            avisar(f"Piper falló: {r.stderr.strip()[-200:]}")
             return False
         subprocess.run([reproductor, ruta_wav], timeout=120)
         return True
     except (subprocess.TimeoutExpired, OSError) as e:
-        print(f"(Piper no pudo hablar: {e})")
+        avisar(f"Piper no pudo hablar: {e}")
         return False
     finally:
         if os.path.exists(ruta_wav):
@@ -423,7 +428,8 @@ def _hablar_pyttsx3(texto):
         engine.say(texto)
         engine.runAndWait()
     except Exception as e:
-        print(f"(La voz no está disponible: {e})")
+        avisar(f"La voz de respaldo (pyttsx3) no está disponible: {e}")
+
 
 def hablar(texto):
     try:

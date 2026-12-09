@@ -5,6 +5,8 @@ import shutil
 import socket
 # my own modules
 import cerebro
+# para remplaar print por avisar
+cerebro.avisar = print         # le pasamos la función print, SIN paréntesis      
 import seguridad
 import sistema
 from apps import abrir_app

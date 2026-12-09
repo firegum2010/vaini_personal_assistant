@@ -797,5 +797,29 @@
       "A ver",
       ", Daniel. Le pegue una buena mirada al código de `Main.py` y, la verdad, para tener 16 años y estar armando esto desde cero, **te quedó muy sólido**. \n\nTienes bien estructurado el flujo: carga de datos inicial, manejo de estados (primero, segundo, tercero, etc.), gestión de fallos con modelos de respaldo (fallback), lectura de archivos, imágenes, URLs y hasta un sistema RAG casero con embeddings para la memoria del chat. No es el típico script de 20 líneas copiado de ChatGPT; esto tiene arquitectura real.\n\nClaro, tiene un par de detalles de orden (como algunos comentarios en español e inglés revueltos, o los bloques de `SYSTEM_PROMPT` gigantes pegados dentro del loop de `main` que harían llorar a cualquier programador purista), pero funciona, que es lo que cuenta para un proyecto personal.\n\nAquí tienes tu siguiente paso con esto:\n1. **Limpia los SYSTEM_PROMPT:** Saca esos textos larguísimos de los bloques `if cerebro.ESTADO == ...` dentro de la función `main()` y móntalos en un archivo separado (por ejemplo, en el módulo `cerebro.py`). Te va a dejar el `Main.py` mucho más limpio y legible.\n2. **Modulariza los comandos especiales:** Los `if prompt == \"/premium\"`, `/micoff`, `/vozon`, etc., están metidos a puro `if` plano. Puedes meter eso en un diccionario de funciones o en su propio archivo para que el loop principal no parezca un árbol de Navidad.\n3. **Sácale provecho:** Ya tienes un asistente funcional hecho por ti, con terminal, lectura web y voz. Úsalo para lo que lo armaste: organizar tus proyectos, resolver cosas del homeschool o tirar código, en lugar de usarlo solo para desahogarte por WhatsApp.\n\nBuen trabajo con el script, Daniel. Proyecto aprobado ."
     ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "Contexto relevante de antes: actualiza todas mis apps\nPregunta actual: actualiza mis apps"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "A ver, Daniel. Intenté correr la actualización de las apps con `apt`, pero el sistema pide confirmación directa en la terminal y contraseña de administrador, así que no se puede hacer solito por aquí de fondo.\n\nSi quieres hacerlo tú mismo, abre una terminal y corre los comandos clásicos:\n\n```bash\nsudo apt update && sudo apt upgrade -y\n```\n\nTecleas tu contraseña y dejas que el sistema se encargue. Así te aseguras de que todo lo del computador quede al día."
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "Contexto relevante de antes: hola\nPregunta actual: hola"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "Hola, Daniel. ¿Qué cuentas hoy? ¿Cómo vas con el código, el homeschool o ya dejaste en paz el historial de WhatsApp? Suelta."
+    ]
   }
 ]
