@@ -13,3 +13,9 @@ beautifulsoup4
 trafilatura
 playerctl
 piper-tts
+customtkinter
+webbrowser
+sys
+subprocess
+shlex
+re

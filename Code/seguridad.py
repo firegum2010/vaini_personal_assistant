@@ -14,3 +14,11 @@ MENSAJE_BLOQUEO = ("Bloqueado: este mensaje trae contenido externo (página, doc
 def bloquear(valor: bool) -> None:
     global bloqueado
     bloqueado = bool(valor)
+
+
+def confirmar(pregunta: str) -> bool:
+    """Pregunta al usuario y devuelve True (sí) o False (no).
+    Por defecto usa el teclado (input). La UI puede reemplazarla:  seguridad.confirmar = mi_funcion
+    Las herramientas de sistema.py SIEMPRE la llaman como seguridad.confirmar(...), nunca con 'from ... import'."""
+    respuesta = input(f"\n{pregunta} (s/n) ")
+    return respuesta.strip().lower() in ("s", "si", "sí", "y", "yes")

@@ -126,10 +126,6 @@ def segundo():
 #funcion lit de la union de las demas funciones, que carga la info del usuario, da la hora, configura la API, y empieza el chat
 
 def main(estado = "primero"):
-    
-    cerebro.ESTADO = estado
-    cambiar_estado = False  # Variable para controlar si se debe cambiar el estado
-
     # 0. Load user data from the JSON file siempre de primero and have estado encontrado in null
     try:
         with open("user_info.json", "r", encoding="utf-8") as f:
@@ -141,21 +137,11 @@ def main(estado = "primero"):
         return
 
     # 2. Cargar y configurar la API primero (API NUEVA: se crea un "client" en vez de usar genai.configure)
-    dotenv_path = os.path.join(os.path.dirname(__file__), ".env")
-    load_dotenv(dotenv_path)
     try:
-        api_key = user_data.get("api_key") or os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("API key not found. Please set GEMINI_API_KEY in .env or provide it in user_info.json.")
+        sesion = cerebro.Sesion(user_data, estado)
     except ValueError as e:
         print(f"Error: {e}")
         return
-    client = genai.Client(api_key=api_key)
-    # los datos del usuario ahora viajan en el system_instruction (ya no en el historial, así no hay eco)
-    instruccion = cerebro.armar_instruccion(user_data)
-    history = cerebro.cargar_chat()
-    # 3. Creamos el chat con el primer modelo de la lista (crear el chat no gasta cuota)
-    chat = cerebro.crear_chat(client, cerebro.MODELOS[0], instruccion, history)
     # 4. Loop de conversación
     while True:
         seguridad.bloquear(False)
@@ -252,21 +238,11 @@ def main(estado = "primero"):
                 cerebro.hablar("bye")
             break
         #funciones con un prompt especifico, como subir o bajar el volumen, o decir algo especifico funciona sin wifi
-        instruccion = (SYSTEM_PROMPT +
-                    f"Datos del usuario: nombre {user_data['name']}, edad {user_data['age']}, "
-                    f"ignorar edad: {user_data['ignore']}."
-                    f" Estado actual: {cerebro.ESTADO}."
-                    f" Cambiar de estado?: {cambiar_estado}."
-                    f" Fecha y hora actual del usuario: {cerebro.fecha_hora_actual()}."
-                    " Si te preguntan la hora o la fecha, responde con esa; nunca la inventes."
-                    )
-
-        # Recreamos el chat con la nueva instrucción y el historial actual para no perder la conversación
-        history = chat.get_history()
-        chat = cerebro.crear_chat(client, cerebro.MODELOS[0], instruccion, history)
+        sesion.preparar_turno(SYSTEM_PROMPT)
         # easter egg de la perrita lunita, que es la mascota de mi bro
         if prompt == "lunita":
             print("la mejor perrita del mundo")
+            threading.Thread(target=cerebro.hablar, args=("la mejor perrita del mundo",), daemon=True).start()
             print(" ")
             break
         if prompt == "/premium":
@@ -304,25 +280,25 @@ def main(estado = "primero"):
                 print("ya esta desactivada la voz de Vaini")
         #funciones para cambiar manuelmente el ESTADO de la app, para que el usuario pueda cambiar de modo si quiere
         if prompt.lower() == "/primero":
-            chat = cerebro.cambiar_de_estado("primero", chat, client, instruccion)
+            sesion.cambiar_estado("primero")
             print("Cambiando al modo general (primero).")
-            cerebro.hablar("Cambiando al modo general.")
+            threading.Thread(target=cerebro.hablar, args=("Cambiando al modo general.",), daemon=True).start()
         if prompt.lower() == "/segundo":
-            chat = cerebro.cambiar_de_estado("segundo", chat, client, instruccion)
+            sesion.cambiar_estado("segundo")
             print("Cambiando al modo de voz (segundo).")
-            cerebro.hablar("Cambiando al modo de voz.")
+            threading.Thread(target=cerebro.hablar, args=("Cambiando al modo de voz.",), daemon=True).start()
         if prompt.lower() == "/tercero":
-            chat = cerebro.cambiar_de_estado("tercero", chat, client, instruccion)
+            sesion.cambiar_estado("tercero")
             print("Cambiando al modo de consejos (tercero).")
-            cerebro.hablar("Cambiando al modo de consejos.")
+            threading.Thread(target=cerebro.hablar, args=("Cambiando al modo de consejos.",), daemon=True).start()
         if prompt.lower() == "/cuarto":
-            chat = cerebro.cambiar_de_estado("cuarto", chat, client, instruccion)
+            sesion.cambiar_estado("cuarto")
             print("Cambiando al modo de trabajo/proyectos (cuarto).")
-            cerebro.hablar("Cambiando al modo de trabajo/proyectos.")
+            threading.Thread(target=cerebro.hablar, args=("Cambiando al modo de trabajo/proyectos.",), daemon=True).start()
         if prompt.lower() == "/quinto":
-            chat = cerebro.cambiar_de_estado("quinto", chat, client, instruccion)
+            sesion.cambiar_estado("quinto")
             print("Cambiando al modo de enseñanza/aprendizaje (quinto).")
-            cerebro.hablar("Cambiando al modo de enseñanza/aprendizaje.")
+            threading.Thread(target=cerebro.hablar, args=("Cambiando al modo de enseñanza/aprendizaje.",), daemon=True).start()
         # el mensaje normal a la IA, que requiere wifi
         if prompt != "" and prompt.lower() not in FUNCIONES:
             current_time = time.strftime("%H:%M:%S", time.localtime())
@@ -333,74 +309,23 @@ def main(estado = "primero"):
                     print("No internet: I can't reach the AI right now. Check your wifi and try again.")
                 continue
             try:
-                rutas_existentes = cerebro.encontrar_rutas_existentes(prompt)
-                archi = ""
-                imagenes = []                                   # aquí van las fotos
-                for ruta in rutas_existentes[1]:
-                    archi += cerebro.leer_archivos(ruta) + "\n"
-                    # estas 4 líneas van DENTRO del for: una foto por cada ruta
-                    if cerebro.identificar_archivo(ruta) == "imagen":
-                        foto = Image.open(ruta)
-                        foto.thumbnail((1024, 1024))            # la achica para gastar menos cuota
-                        imagenes.append(foto)
-                #aqui lee urls y extrae el contenido de la pagina web, si hay una url en el prompt
-                info_url = cerebro.detectar_url(prompt)
-                if info_url["es_url"]:
-                    print("Leyendo la página...")
-                    texto_web = cerebro.pagina_web(info_url["url"])
-                    archi += (f"\nContenido de la página {info_url['url']}:\n"
-                              f"<contenido_web>\n{texto_web}\n</contenido_web>\n")
-                if rutas_existentes[1] or info_url["es_url"]:
-                    seguridad.bloquear(True)
-
-                # 1. embedding del prompt ACTUAL. Si falla (503/429) el chat sigue, solo sin memoria extra
-                try:
-                    embedding_actual = cerebro.conoceme(client, prompt)
-                except Exception as e:
-                    print("(La memoria RAG no está disponible ahora:", e, ")")
-                    embedding_actual = None
-
-                # 2. comparamos contra las notas guardadas HASTA AHORA
-                texto_relevante, puntaje = None, 0
-                if embedding_actual is not None:
-                    embeddings_guardados = cerebro.cargar_embeddings()
-                    texto_relevante, puntaje = cerebro.comparar_embeddings(embedding_actual, embeddings_guardados)
-
-                # 3. armamos el mensaje final (con contexto extra si el puntaje es alto)
-                if texto_relevante is not None and puntaje > 0.8:
-                    prompt_final = f"Contexto relevante de antes: {texto_relevante}\nPregunta actual: {prompt}"
-                else:
-                    prompt_final = prompt
-                if archi != "":
-                    prompt_final += "\n\nContenido del archivo:\n" + archi
-
-                # 4. mandamos a Gemini probando modelos de respaldo si uno está saturado
-                response, chat = cerebro.enviar_con_fallback(client, chat, instruccion, [prompt_final] + imagenes)
-                if response is None:
+                texto_respuesta, nuevo_estado = sesion.responder(prompt)
+                if texto_respuesta is None:
                     # todos los modelos fallaron: NO cerramos nada, el while sigue y puedes escribir de nuevo
                     if user_data["language"] == "es":
                         print("Todos los modelos están saturados ahora mismo. Intenta de nuevo en un momento.")
                     else:
                         print("All models are busy right now. Try again in a moment.")
                     continue
-                texto_respuesta = response.text or "No pude generar una respuesta, intenta de nuevo."
-                # separamos el código de estado (3*3*3/ etc.) del texto: el usuario no debe verlo ni oírlo
-                texto_respuesta, nuevo_estado = cerebro.sacar_codigo_estado(texto_respuesta)
-                if not texto_respuesta:
-                    texto_respuesta = "No pude generar una respuesta, intenta de nuevo."
-                print( current_time + "Vaini: " + texto_respuesta)
+                print(current_time + "Vaini: " + texto_respuesta)
                 print(" ")
-                cerebro.guardar_chat(chat)   # se guarda ANTES de hablar: si la voz falla, no se pierde la conversación
-                cerebro.hablar(texto_respuesta)
+                #habla en un hilo aparte
+                threading.Thread(target=cerebro.hablar, args=(texto_respuesta,), daemon=True).start()
                 # Identificar si la IA solicita cambiar de ESTADO
                 if nuevo_estado is not None and nuevo_estado != cerebro.ESTADO:
                     print("Cambiar estado a:", nuevo_estado)
                     # cada modo tiene su propia conversación; se lleva el último intercambio para no perder el hilo
-                    chat = cerebro.cambiar_de_estado(nuevo_estado, chat, client, instruccion, llevar_contexto=True)
-
-                # 5. guardamos el embedding de ESTE prompt para futuras comparaciones
-                if embedding_actual is not None:
-                    cerebro.guardar_embedding(embedding_actual, prompt)
+                    sesion.cambiar_estado(nuevo_estado, llevar_contexto=True)
 
             # cualquier otro error (sin wifi, clave mala...) se muestra y el while sigue
             except Exception as e:

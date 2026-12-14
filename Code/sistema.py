@@ -95,26 +95,45 @@ def ver_actualizaciones() -> str:
     return f"Hay {len(paquetes)} paquetes por actualizar: {muestra}{resto}."
 
 
+def _como_admin(comando, timeout=1800):
+    """Corre un comando FIJO con permisos de administrador usando pkexec: GNOME abre su propia ventana de
+    contraseña (la contraseña nunca pasa por Python ni por Gemini). Devuelve (ok, mensaje)."""
+    try:
+        r = subprocess.run(comando, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return False, "Falta 'pkexec' en este sistema (paquete polkit)."
+    except subprocess.TimeoutExpired:
+        return False, "La operación tardó demasiado y la cancelé."
+    if r.returncode in (126, 127):
+        return False, "No se pudo obtener permiso de administrador (cancelaste la contraseña o no estás autorizado)."
+    if r.returncode != 0:
+        return False, f"Terminó con error (código {r.returncode}): {(r.stdout + r.stderr).strip()[-300:]}"
+    return True, "ok"
+
+
 def actualizar_apps() -> str:
-    """Actualiza las aplicaciones del sistema con apt. El usuario escribe su contraseña
-    y confirma en la terminal; esta función no recibe ningún parámetro."""
+    """Actualiza las aplicaciones del sistema con apt. Muestra al usuario qué se va a actualizar, le pide
+    confirmación y su contraseña de administrador en una ventana del sistema; no recibe ningún parámetro."""
     if seguridad.bloqueado:
         return seguridad.MENSAJE_BLOQUEO
-    print("\nVaini va a actualizar tus apps. Si sudo lo pide, escribe tu contraseña aquí.")
     try:
-        # SIN capture_output: así ves el prompt de la contraseña y la pregunta [S/n] de apt.
-        # La contraseña la escribes TÚ en la terminal; nunca pasa por Python ni por Gemini.
-        r1 = subprocess.run(["sudo", "apt", "update"])
-        if r1.returncode != 0:
-            return f"'apt update' falló (código {r1.returncode}); no actualicé nada."
-        r2 = subprocess.run(["sudo", "apt", "upgrade"])   # sin -y: apt te pregunta antes de instalar
+        r = subprocess.run(["apt", "list", "--upgradable"], capture_output=True, text=True, timeout=30)
     except FileNotFoundError:
-        return "Este sistema no tiene sudo o apt."
-    except KeyboardInterrupt:
+        return "Este sistema no usa apt."
+    except subprocess.TimeoutExpired:
+        return "apt tardó demasiado en responder."
+    paquetes = [linea.split("/")[0] for linea in r.stdout.splitlines() if "/" in linea]
+    if not paquetes:
+        return "No hay actualizaciones pendientes (según la última revisión del sistema)."
+    muestra = ", ".join(paquetes[:12])
+    resto = f" y {len(paquetes) - 12} más" if len(paquetes) > 12 else ""
+    if not seguridad.confirmar(f"Vaini quiere actualizar {len(paquetes)} paquetes con permisos de administrador:\n"
+                               f"{muestra}{resto}\n\nTe pedirá tu contraseña en una ventana del sistema.\n¿Continúo?"):
         return "El usuario canceló la actualización."
-    if r2.returncode != 0:
-        return f"La actualización terminó con error (código {r2.returncode}) o fue cancelada."
-    return "Actualización terminada."
+    # comando FIJO (no lleva nada que venga de la IA), por eso es seguro usar sh -c para encadenar los dos pasos
+    ok, mensaje = _como_admin(["pkexec", "/bin/sh", "-c",
+                               "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y"])
+    return f"Actualicé {len(paquetes)} paquetes." if ok else f"No se actualizó: {mensaje}"
 
 
 # ---------- 2b. INSTALAR: la IA solo da el NOMBRE; el comando es fijo ----------
@@ -124,19 +143,16 @@ _PATRON_APT = re.compile(r"^[a-z0-9][a-z0-9+.\-]{1,99}$")
 _PATRON_PIP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,99}$")
 
 
-def _si(respuesta):
-    return respuesta.strip().lower() in ("s", "si", "sí", "y", "yes")
-
-
 def instalar_paquete(nombre: str) -> str:
-    """Instala un programa del sistema con 'sudo apt install' (por ejemplo: vlc, git, htop).
-    El usuario confirma en la terminal y escribe su contraseña. Para librerías de Python usa instalar_modulo_python."""
+    """Instala un programa del sistema con apt (por ejemplo: vlc, git, htop). Muestra al usuario qué se va a
+    instalar, le pide confirmación y su contraseña de administrador en una ventana del sistema.
+    Para librerías de Python usa instalar_modulo_python."""
     if seguridad.bloqueado:
         return seguridad.MENSAJE_BLOQUEO
     nombre = nombre.strip().lower()
     if not _PATRON_APT.match(nombre):
         return f"'{nombre}' no es un nombre de paquete válido."
-    # ¿existe en los repositorios? (apt-cache no necesita sudo)
+    # ¿existe en los repositorios? (apt-cache no necesita permisos de administrador)
     try:
         r = subprocess.run(["apt-cache", "policy", nombre], capture_output=True, text=True, timeout=30)
     except FileNotFoundError:
@@ -147,29 +163,37 @@ def instalar_paquete(nombre: str) -> str:
                       if l.strip().startswith("Candidate:")), "(none)")
     if candidato == "(none)":
         return f"No encontré el paquete '{nombre}' en los repositorios."
-    if not _si(input(f"\nVaini quiere instalar '{nombre}' (versión {candidato}) con sudo.\n¿Continúo? (s/n) ")):
-        return "El usuario canceló la instalación."
+    # simulación (-s): apt dice qué instalaría, sin tocar nada y sin permisos de administrador
     try:
-        # sin capture_output y sin -y: ves el prompt de la contraseña y apt te enseña qué más va a instalar
-        r2 = subprocess.run(["sudo", "apt", "install", nombre])
-    except FileNotFoundError:
-        return "Este sistema no tiene sudo."
-    except KeyboardInterrupt:
+        sim = subprocess.run(["apt-get", "-s", "install", nombre], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return "apt tardó demasiado en responder."
+    if sim.returncode != 0:
+        return f"No se puede instalar '{nombre}': {(sim.stdout + sim.stderr).strip()[-200:]}"
+    nuevos = [l.split()[1] for l in sim.stdout.splitlines() if l.startswith("Inst ") and len(l.split()) > 1]
+    if not nuevos:
+        return f"'{nombre}' ya está instalado y actualizado."
+    extras = [n for n in nuevos if n != nombre]
+    detalle = f"Se instalarán {len(nuevos)} paquetes"
+    if extras:
+        detalle += f" (además: {', '.join(extras[:8])}{' y más' if len(extras) > 8 else ''})"
+    if not seguridad.confirmar(f"Vaini quiere instalar '{nombre}' (versión {candidato}) con permisos de administrador.\n"
+                               f"{detalle}.\n\nTe pedirá tu contraseña en una ventana del sistema.\n¿Continúo?"):
         return "El usuario canceló la instalación."
-    if r2.returncode != 0:
-        return f"La instalación de '{nombre}' terminó con error (código {r2.returncode}) o fue cancelada."
-    return f"Instalé '{nombre}'."
+    ok, mensaje = _como_admin(["pkexec", "env", "DEBIAN_FRONTEND=noninteractive",
+                               "apt-get", "install", "-y", nombre])
+    return f"Instalé '{nombre}'." if ok else f"No se instaló '{nombre}': {mensaje}"
 
 
 def instalar_modulo_python(nombre: str) -> str:
     """Instala una librería de Python (por ejemplo: requests, numpy) con pip, solo dentro del entorno virtual
-    de Vaini y SIN sudo. El usuario debe confirmar en la terminal. Hay que reiniciar Vaini para usarla."""
+    de Vaini y SIN sudo. El usuario debe confirmar. Hay que reiniciar Vaini para usarla."""
     if seguridad.bloqueado:
         return seguridad.MENSAJE_BLOQUEO
     nombre = nombre.strip()
     if not _PATRON_PIP.match(nombre):
         return f"'{nombre}' no es un nombre de módulo válido."
-    if not _si(input(f"\nVaini quiere instalar el módulo de Python '{nombre}' con pip.\n¿Continúo? (s/n) ")):
+    if not seguridad.confirmar(f"Vaini quiere instalar el módulo de Python '{nombre}' con pip.\n¿Continúo?"):
         return "El usuario canceló la instalación."
     # sys.executable = el Python que está corriendo Vaini (el del .venv), así no toca el Python del sistema
     return _correr([sys.executable, "-m", "pip", "install", nombre], timeout=300)
@@ -196,7 +220,7 @@ SENSIBLES = (".env", "user_info", ".ssh", ".gnupg", "chat_history", "notas.json"
 
 def ejecutar_comando_terminal(comando: str) -> str:
     """Ejecuta UN comando de terminal simple (sin pipes ni ';') y devuelve su salida.
-    El usuario debe confirmarlo en el teclado antes de ejecutarse. No permite sudo ni borrar archivos."""
+    El usuario debe confirmarlo antes de ejecutarse. No permite sudo ni borrar archivos."""
     if seguridad.bloqueado:
         return seguridad.MENSAJE_BLOQUEO
     # 1. partir en lista, SIN shell: ';', '|', '&&' y '$(...)' no funcionan, son solo texto
@@ -213,8 +237,7 @@ def ejecutar_comando_terminal(comando: str) -> str:
     if any(s in p for p in partes for s in SENSIBLES):
         return "Bloqueado: ese comando toca archivos privados de Vaini o del sistema."
     # 3. confirmación escrita por el usuario en el teclado (Gemini no puede responder esto)
-    respuesta = input(f"\nVaini quiere ejecutar: {comando}\n¿Lo ejecuto? (s/n) ")
-    if respuesta.strip().lower() not in ("s", "si", "sí", "y", "yes"):
+    if not seguridad.confirmar(f"Vaini quiere ejecutar: {comando}\n¿Lo ejecuto?"):
         return "El usuario canceló el comando."
     # 4. ejecutar con timeout, 5. salida recortada
     return _correr(partes, timeout=10)
@@ -343,7 +366,7 @@ ACCIONES_ENERGIA = {
 
 
 def energia(accion: str) -> str:
-    """Suspende, apaga o reinicia el computador. Siempre pide confirmación escrita al usuario.
+    """Suspende, apaga o reinicia el computador. Siempre pide confirmación al usuario.
     accion: suspender, apagar o reiniciar.
     """
     if seguridad.bloqueado:
@@ -351,7 +374,7 @@ def energia(accion: str) -> str:
     clave = accion.strip().lower()
     if clave not in ACCIONES_ENERGIA:
         return f"No conozco '{accion}'. Opciones: {', '.join(ACCIONES_ENERGIA)}."
-    if not _si(input(f"\nVaini quiere {clave} el equipo. Guarda tu trabajo antes.\n¿Continúo? (s/n) ")):
+    if not seguridad.confirmar(f"Vaini quiere {clave} el equipo. Guarda tu trabajo antes.\n¿Continúo?"):
         return "El usuario canceló la acción."
     try:
         r = subprocess.run(ACCIONES_ENERGIA[clave])   # sin timeout: al suspender, el comando vuelve cuando el PC despierta

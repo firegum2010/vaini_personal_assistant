@@ -473,12 +473,16 @@ def silenciar_stderr():
 
 # funcion de escuchar r siendo el reconocedor de voz y source siendo el micrófono,
 #  y configurando el microfono para escuchar y reconocer la voz del usuario, y devolviendo el texto reconocido
-def escuchar():
+def escuchar(timeout=None):
+    # timeout: segundos que espera a que empieces a hablar (None = espera para siempre, como antes)
     r = sr.Recognizer()
     with silenciar_stderr():
         with sr.Microphone() as source:
             r.adjust_for_ambient_noise(source, duration=1)
-            audio = r.listen(source)
+            try:
+                audio = r.listen(source, timeout=timeout)
+            except sr.WaitTimeoutError:
+                return ""
     try:
         return r.recognize_google(audio, language="es-ES")
     except sr.UnknownValueError:
@@ -526,3 +530,85 @@ def pagina_web(url):
     if MAX_CHARS_WEB and len(contenido) > MAX_CHARS_WEB:   # 0 = sin límite
         contenido = contenido[:MAX_CHARS_WEB] + "\n[... texto recortado ...]"
     return contenido
+
+
+# ---------- Sesión: lo que el cerebro tiene que recordar de un mensaje al siguiente ----------
+class Sesion:
+    def __init__(self, user_data, estado="primero"):
+        # Crea el cliente de Gemini y el chat inicial. Lanza ValueError si no hay clave de API.
+        global ESTADO
+        ESTADO = estado   # antes de cargar_chat(), que lee el historial de ese estado
+        load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+        api_key = user_data.get("api_key") or os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("API key not found. Please set GEMINI_API_KEY in .env or provide it in user_info.json.")
+        self.user_data = user_data
+        self.client = genai.Client(api_key=api_key)
+        self.instruccion = armar_instruccion(user_data)
+        self.chat = crear_chat(self.client, MODELOS[0], self.instruccion, cargar_chat())
+
+    def preparar_turno(self, system_prompt, cambiar_estado=False):
+        # Arma la instrucción de ESTE turno (prompt del modo + datos + fecha) y recrea el chat conservando el historial
+        self.instruccion = (system_prompt +
+                            f"Datos del usuario: nombre {self.user_data['name']}, edad {self.user_data['age']}, "
+                            f"ignorar edad: {self.user_data['ignore']}."
+                            f" Estado actual: {ESTADO}."
+                            f" Cambiar de estado?: {cambiar_estado}."
+                            f" Fecha y hora actual del usuario: {fecha_hora_actual()}."
+                            " Si te preguntan la hora o la fecha, responde con esa; nunca la inventes.")
+        self.chat = crear_chat(self.client, MODELOS[0], self.instruccion, self.chat.get_history())
+
+    def cambiar_estado(self, nuevo_estado, llevar_contexto=False):
+        self.chat = cambiar_de_estado(nuevo_estado, self.chat, self.client, self.instruccion, llevar_contexto)
+
+    def responder(self, prompt):
+        # Todo lo que pasa entre "el usuario escribió" y "Vaini respondió". Sin print ni input.
+        # Devuelve (texto_respuesta, estado_nuevo_o_None), o (None, None) si todos los modelos fallaron.
+        seguridad.bloquear(False)
+        archi = ""
+        imagenes = []
+        _, rutas_existentes = encontrar_rutas_existentes(prompt)
+        for ruta in rutas_existentes:
+            archi += leer_archivos(ruta) + "\n"
+            if identificar_archivo(ruta) == "imagen":
+                foto = Image.open(ruta)
+                foto.thumbnail((1024, 1024))            # la achica para gastar menos cuota
+                imagenes.append(foto)
+        info_url = detectar_url(prompt)
+        if info_url["es_url"]:
+            avisar("Leyendo la página...")
+            texto_web = pagina_web(info_url["url"])
+            archi += (f"\nContenido de la página {info_url['url']}:\n"
+                      f"<contenido_web>\n{texto_web}\n</contenido_web>\n")
+        if rutas_existentes or info_url["es_url"]:
+            seguridad.bloquear(True)
+
+        # embedding del prompt ACTUAL. Si falla (503/429) el chat sigue, solo sin memoria extra
+        try:
+            embedding_actual = conoceme(self.client, prompt)
+        except Exception as e:
+            avisar(f"La memoria RAG no está disponible ahora: {e}")
+            embedding_actual = None
+        texto_relevante, puntaje = None, 0
+        if embedding_actual is not None:
+            texto_relevante, puntaje = comparar_embeddings(embedding_actual, cargar_embeddings())
+
+        # mensaje final (con contexto extra si el puntaje es alto)
+        if texto_relevante is not None and puntaje > 0.8:
+            prompt_final = f"Contexto relevante de antes: {texto_relevante}\nPregunta actual: {prompt}"
+        else:
+            prompt_final = prompt
+        if archi != "":
+            prompt_final += "\n\nContenido del archivo:\n" + archi
+
+        response, self.chat = enviar_con_fallback(self.client, self.chat, self.instruccion, [prompt_final] + imagenes)
+        if response is None:
+            return None, None
+        texto_respuesta = response.text or "No pude generar una respuesta, intenta de nuevo."
+        texto_respuesta, nuevo_estado = sacar_codigo_estado(texto_respuesta)
+        if not texto_respuesta:
+            texto_respuesta = "No pude generar una respuesta, intenta de nuevo."
+        guardar_chat(self.chat)   # se guarda ANTES de que la terminal hable: si la voz falla, no se pierde la conversación
+        if embedding_actual is not None:
+            guardar_embedding(embedding_actual, prompt)
+        return texto_respuesta, nuevo_estado

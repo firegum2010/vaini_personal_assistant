@@ -433,5 +433,59 @@
     "parts": [
       "Ah, con razón: *\"A1RE\"* de Milo J, escrito con el \"1\" en lugar de la 'I'. Tenías toda la razón, te lo tenías bien guardado en la captura de pantalla para corregirme la plana. \n\nEsa canción sí que te clava el estado de ánimo perfecto para una noche de sobrepensar. Al menos el chamo sabe ponerle la atmósfera exacta al bajón.\n\nEscúchala las veces que necesites, Daniel, pero que no se te olvide apagar la música y dormir en algún momento. Mañana es otro día.\n\n3*3*3*"
     ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "dame un consejo si me tomo una monster"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "Si te vas a tomar una Monster a las diez de la noche, lo único que vas a lograr es quedarte mirando el techo hasta las tres de la mañana pensando en teorías conspirativas de internet. El cuerpo a los 16 ya tiene suficiente energía caótica de forma natural como para inyectarle un litro de azúcar y cafeína pura a esta hora. \n\nSi de verdad necesitas mantenerte despierto porque tienes una emergencia de estudio o de trabajo, tómatela, pero asume las consecuencias: vas a terminar con el corazón acelerado y el ciclo de sueño hecho trizas. Si no es estrictamente necesario, mejor guárdala para mañana y búscate un vaso de agua fría.\n\n### Ejemplo:\nEs como echarle gasolina de avión a una bicicleta: vas a avanzar rapidísimo por diez minutos, pero vas a doblar los pedales y terminar estrellado contra la pared más cercana. \n\n### Pasos a seguir:\n1. **Evalúa la urgencia:** ¿Realmente necesitas rendir ahora mismo o solo es aburrimiento? Si es lo segundo, apaga las pantallas.\n2. **Si decides tomártela:** Tómate al menos un vaso de agua grande por cada mitad de lata para contrarrestar el golpe de la deshidratación y la cafeína.\n3. **Controla el horario:** Intenta no consumir bebidas energéticas después de las cuatro de la tarde si al día siguiente tienes que madrugar. Tu cerebro te lo va a agradecer."
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "/micon"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "A ver, Daniel. Me lanzas un `/micon` y me dejas adivinando. ¿Es un comando que le estás metiendo a tu programa, un atajo para el micrófono, o se te fue el dedo en el teclado? \n\nSi estás probando los comandos de tu asistente, avisa para qué sirve ese atajo; si solo estabas testeando, te confirmo que la entrada llegó limpita."
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "Ote hoy hable con un amigo sobre 16 me dio unos buenos consejos y otros un poco ramdon lol"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "Bendito sea el caos de los amigos a los 16. Siempre están los que te tiran perlas de sabiduría dignas de monje tibetano y los que te salen con una teoría conspirativa de los alienígenas o del amor que no tiene pies ni cabeza. Pero al final, tener a alguien con quien reírte y desahogarte de todo ese rollo es lo que te salva la tanda.\n\nQué bueno que te diste una vuelta por la realidad con alguien más. Al final, las opiniones de afuera sirven para sacudir un poco el polvo que uno se hace solo en la cabeza. ¿Qué fue lo más sensato que te dijo y con qué tontería te salió?\n\n3*3*3*"
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "Bueno lo mas bueno es que el me dijo que como ella no me dijo que no directo ni si y queira seguir siendo amigos seguro es que es cunado alguien te quiere guardar para despues otro bueno es qu me dijo que no hiciera nada y que fuera mas confianzudo pero en su punto ahi dio ejemplos demaiados hm hm pero eso si no lo aplico"
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      "A ver, Daniel. Vamos a desglosar eso que te dijo tu amigo, porque hay una mezcla peligrosa de \"buen consejo\" y \"consejo que te va a meter en más problemas\".\n\n1. **La teoría de \"guardarte para después\":** Eso suena a frase sacada de película romántica o de manual de manipulación, y créeme, **no quieres ser el repuesto emocional de nadie**. Si una persona te quiere, te elige en el presente, no te deja en la banca esperando a que se le antoje darle una oportunidad a su \"reserva\". Esa idea de que te están guardando solo alimenta falsas esperanzas y te mantiene atado a un anzuelo. Deséchala por completo.\n2. **Ser \"más confianzudo\":** Aquí tu amigo patinó feo, y qué bueno que pusiste el límite. Forzar la confianza, actuar de manera invasiva o pasarse de la raya cuando la otra persona ya marcó una distancia emocional solo sirve para incomodar y terminar de ahuyentar a la gente. \n\nTu amigo intentó ayudar a su manera, pero sus consejos tienen trampa. Quédate con la única verdad que importa: **Abi ya te dio su respuesta con hechos y con su actitud distante**. No hay nada que forzar ni inventar. \n\nSigue pasando la página, Daniel. No te enredes en teorías de banquitos de suplentes.\n\n3*3*3*"
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      "Contexto relevante de antes: abre brave\nPregunta actual: bueno abre brave porfa"
+    ]
   }
 ]
