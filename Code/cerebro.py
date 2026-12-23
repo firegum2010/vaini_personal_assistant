@@ -293,7 +293,7 @@ def guardar_embedding(embedding, texto):
         json.dump(resultado, f, ensure_ascii=False, indent=2)
     return resultado
 
-#aqui podemos cargar los embeddings guardados en el archivo json, para poder compararlos con futuros prompts y ver si son similares o no
+#aqui podemos cargar los embeddings guardados en el archivo json, para poder compararlo con futuros prompts y ver si son similares o no
 def cargar_embeddings():
     try:
         with open("notas.json", "r", encoding="utf-8") as f:
@@ -533,6 +533,44 @@ def pagina_web(url):
 
 
 # ---------- Sesión: lo que el cerebro tiene que recordar de un mensaje al siguiente ----------
+
+def capturar_pantalla():
+    """Captura la pantalla actual y devuelve un objeto PIL.Image (o None si falla)."""
+    try:
+        img = ImageGrab.grab()
+        if img is not None:
+            img.thumbnail((1280, 720))
+            return img.convert("RGB")
+    except Exception:
+        pass
+
+    # Respaldo en Linux (X11 / Wayland) usando herramientas del sistema
+    fd, ruta_tmp = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    try:
+        for cmd in (
+            ["grim", ruta_tmp],
+            ["scrot", "-z", ruta_tmp],
+            ["gnome-screenshot", "-f", ruta_tmp],
+        ):
+            if shutil.which(cmd[0]):
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
+                if res.returncode == 0 and os.path.exists(ruta_tmp) and os.path.getsize(ruta_tmp) > 0:
+                    with Image.open(ruta_tmp) as im:
+                        copia = im.convert("RGB")
+                        copia.thumbnail((1280, 720))
+                        return copia
+    except Exception:
+        pass
+    finally:
+        if os.path.exists(ruta_tmp):
+            try:
+                os.remove(ruta_tmp)
+            except OSError:
+                pass
+    return None
+
+
 class Sesion:
     def __init__(self, user_data, estado="primero"):
         # Crea el cliente de Gemini y el chat inicial. Lanza ValueError si no hay clave de API.
@@ -561,7 +599,7 @@ class Sesion:
     def cambiar_estado(self, nuevo_estado, llevar_contexto=False):
         self.chat = cambiar_de_estado(nuevo_estado, self.chat, self.client, self.instruccion, llevar_contexto)
 
-    def responder(self, prompt):
+    def responder(self, prompt, imagenes_extra=None, contexto_extra=None):
         # Todo lo que pasa entre "el usuario escribió" y "Vaini respondió". Sin print ni input.
         # Devuelve (texto_respuesta, estado_nuevo_o_None), o (None, None) si todos los modelos fallaron.
         seguridad.bloquear(False)
@@ -598,10 +636,20 @@ class Sesion:
             prompt_final = f"Contexto relevante de antes: {texto_relevante}\nPregunta actual: {prompt}"
         else:
             prompt_final = prompt
+        if contexto_extra:
+            prompt_final = f"Contexto de pantalla / sesión: {contexto_extra}\n{prompt_final}"
         if archi != "":
             prompt_final += "\n\nContenido del archivo:\n" + archi
 
-        response, self.chat = enviar_con_fallback(self.client, self.chat, self.instruccion, [prompt_final] + imagenes)
+        fotos_totales = list(imagenes)
+        if imagenes_extra:
+            for foto in imagenes_extra:
+                if foto is not None:
+                    copia = foto.copy()
+                    copia.thumbnail((1280, 720))
+                    fotos_totales.append(copia)
+
+        response, self.chat = enviar_con_fallback(self.client, self.chat, self.instruccion, [prompt_final] + fotos_totales)
         if response is None:
             return None, None
         texto_respuesta = response.text or "No pude generar una respuesta, intenta de nuevo."

@@ -1,21 +1,23 @@
-python-dotenv
+# --- IA ---
 google-genai
-SpeechRecognition
-pyttsx3
-pyaudio
-numpy
-pytesseract
+python-dotenv
+
+# --- leer archivos y páginas web ---
 pypdf
 python-docx
 pillow
-requests 
-beautifulsoup4 
+pytesseract
+requests
+beautifulsoup4
 trafilatura
-playerctl
+numpy
+
+# --- voz ---
+SpeechRecognition
+PyAudio
 piper-tts
+pyttsx3
+
+# --- interfaz (ui.py e isla.py) ---
 customtkinter
-webbrowser
-sys
-subprocess
-shlex
-re
+python-xlib    # esquinas redondas de la isla (opcional)
