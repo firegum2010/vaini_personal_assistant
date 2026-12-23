@@ -27,7 +27,7 @@ CARPETA = os.path.dirname(os.path.abspath(__file__))
 DEBUG = "--debug" in sys.argv
 
 # Lo que Google suele "oír" cuando dices Vaini. Si no te entiende, corre con --debug y agrega aquí lo que salga.
-PALABRAS_CLAVE = ("vaini", "baini", "vayni", "bayni", "vainy", "bainy", "vaynee", "vaine", "baine", "baini")
+PALABRAS_CLAVE = ("vaini", "baini", "vayni", "bayni", "vainy", "bainy", "vaynee", "vaine", "baine", "vainie", "bainie", "guaini", "vainilla", "vaynee", "vayni", "bainy", "baini", "vainy", "vainie", "baynee", "bayni", "baine", "vainilla")
 
 # Paleta oscura profunda con degradado y acentos a juego con ui.py
 FONDO_TOP = "#080a0f"
@@ -114,8 +114,8 @@ class Isla(tk.Tk):
 
         self.botones = tk.Frame(self, bg=FONDO_BOT)
         for texto, valor, color, hover in (
-            ("Sí", True, VERDE, "#43de69"),
-            ("No", False, ROJO, "#ff7c75"),
+            ("Sí", True, VERDE, "#0b3e18"),
+            ("No", False, ROJO, "#ff5e00"),
         ):
             btn = tk.Button(
                 self.botones, text=texto, width=9, pady=4,
@@ -314,7 +314,7 @@ class Isla(tk.Tk):
                     self._mostrar("Pensando…", d[0], GRIS, pulsa=True, carga=True)
                 elif tipo == "respuesta":
                     texto = d[0]
-                    self._mostrar("Vaini", texto, VERDE, segundos=max(7, min(40, len(texto) / 14)), usar_icono=True)
+                    self._mostrar("Vaini", texto, VERDE, segundos=max(12, min(45, len(texto) / 12)), usar_icono=True)
                 elif tipo == "error":
                     self._mostrar("Vaini", d[0], ROJO, segundos=8)
                 elif tipo == "ocultar":
@@ -361,8 +361,11 @@ def abrir_microfono():
 
 def esperar_llamada(isla, r, idioma, es):
     """Abre el micrófono, espera 'Vaini' y devuelve la orden. El micrófono se cierra al salir."""
+    r.pause_threshold = 0.6
+    r.non_speaking_duration = 0.4
+    r.dynamic_energy_threshold = True
     with abrir_microfono() as fuente:
-        r.adjust_for_ambient_noise(fuente, duration=0.7)
+        r.adjust_for_ambient_noise(fuente, duration=0.4)
 
         def oir(timeout, limite):
             try:
@@ -372,7 +375,7 @@ def esperar_llamada(isla, r, idioma, es):
                 return ""   # silencio, no entendió o sin internet: simplemente sigue esperando
 
         while True:
-            oido = oir(timeout=3, limite=4)
+            oido = oir(timeout=4, limite=5)
             if not oido:
                 continue
             if DEBUG:
@@ -380,9 +383,9 @@ def esperar_llamada(isla, r, idioma, es):
             llamado, orden = separar_palabra_clave(oido)
             if not llamado:
                 continue
+            isla.cola.put(("listo",))
             if not orden:   # dijo solo "Vaini": ahora espera la orden
-                isla.cola.put(("listo",))
-                orden = oir(timeout=6, limite=15)
+                orden = oir(timeout=7, limite=15)
                 if not orden:
                     isla.cola.put(("error", "No te escuché." if es else "I didn't hear you."))
                     continue   # vuelve a esperar la palabra clave
