@@ -27,7 +27,11 @@ CARPETA = os.path.dirname(os.path.abspath(__file__))
 DEBUG = "--debug" in sys.argv
 
 # Lo que Google suele "oír" cuando dices Vaini. Si no te entiende, corre con --debug y agrega aquí lo que salga.
-PALABRAS_CLAVE = ("vaini", "baini", "vayni", "bayni", "vainy", "bainy", "vaynee", "vaine", "baine", "vainie", "bainie", "guaini", "vainilla", "vaynee", "vayni", "bainy", "baini", "vainy", "vainie", "baynee", "bayni", "baine", "vainilla")
+PALABRAS_CLAVE = (
+    "vaini", "baini", "vayni", "bayni", "vainy", "bainy",
+    "vaynee", "vaine", "baine", "vainie", "bainie", "baynee",
+    "guaini", "vainilla",
+)
 
 # Paleta oscura profunda con degradado y acentos a juego con ui.py
 FONDO_TOP = "#080a0f"
@@ -272,6 +276,7 @@ class Isla(tk.Tk):
             self.deiconify()
             self.visible = True
             self.attributes("-topmost", True)
+            self.lift()
         self._animar_a(ancho, alto)
         if carga:
             self.after(60, self._animar_carga, self.carga_id, estado.rstrip("… ."))
