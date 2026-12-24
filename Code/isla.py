@@ -9,7 +9,9 @@ import json
 import os
 import queue
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -316,7 +318,14 @@ class Isla(tk.Tk):
                 elif tipo == "oyendo":
                     self._mostrar("Escuchando…", "", VERDE, pulsa=True)
                 elif tipo == "pensando":
-                    self._mostrar("Pensando…", d[0], GRIS, pulsa=True, carga=True)
+                    con_pantalla = bool(d[1]) if len(d) > 1 else False
+                    self._mostrar(
+                        "Pensando…",
+                        d[0] + ("\n(mirando tu pantalla)" if con_pantalla else ""),
+                        GRIS,
+                        pulsa=True,
+                        carga=True,
+                    )
                 elif tipo == "respuesta":
                     texto = d[0]
                     self._mostrar("Vaini", texto, VERDE, segundos=max(12, min(45, len(texto) / 12)), usar_icono=True)
@@ -349,6 +358,71 @@ class Isla(tk.Tk):
         return resultado["ok"]
 
 
+# ---------- la pantalla ----------
+# programas que sacan capturas, en orden de preferencia. En GNOME hace falta: sudo apt install gnome-screenshot
+CAPTURADORES = (
+    ["gnome-screenshot", "-f", "{}"],
+    ["grim", "{}"],
+    ["spectacle", "-b", "-n", "-f", "-o", "{}"],
+    ["scrot", "-o", "{}"],
+    ["import", "-window", "root", "{}"],
+)
+CARPETA_CAPTURAS = os.path.join(CARPETA, "capturas")
+# si en la orden dices algo de esto, la captura se le manda a la IA; si no, se borra sin enviarla
+PIDE_PANTALLA = re.compile(
+    r"\b(pantalla|ventana|captura|ves|veo|mira|mirar|esto|aqui|aca|leer|lee|traduc\w+|resum\w+|error|abierto|screen)\b"
+)
+
+
+def quiere_pantalla():
+    # el interruptor de Ajustes (se lee cada vez, así un cambio vale al instante)
+    try:
+        with open("user_info.json", "r", encoding="utf-8") as f:
+            return json.load(f).get("verpantalla", "yes") in ("yes", "si", "sí")
+    except Exception:
+        return True
+
+
+def _no_es_negra(ruta):
+    # en Wayland algunos programas sacan una imagen toda negra: no sirve
+    try:
+        return max(hi for _, hi in Image.open(ruta).convert("RGB").getextrema()) > 0
+    except Exception:
+        return True
+
+
+def borrar_captura(ruta):
+    try:
+        if ruta and os.path.exists(ruta):
+            os.remove(ruta)   # la captura no se queda guardada: se borra al terminar la llamada
+    except OSError:
+        pass
+
+
+def capturar_pantalla():
+    """Saca una foto de la pantalla ANTES de mostrar la isla (para que no salga en la imagen). Devuelve la ruta o None."""
+    os.makedirs(CARPETA_CAPTURAS, exist_ok=True)
+    ruta = os.path.join(CARPETA_CAPTURAS, f"pantalla_{os.getpid()}.png")
+    for plantilla in CAPTURADORES:
+        if not shutil.which(plantilla[0]):
+            continue
+        try:
+            subprocess.run(
+                [p.replace("{}", ruta) for p in plantilla],
+                check=True,
+                timeout=8,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if os.path.exists(ruta) and os.path.getsize(ruta) > 0 and _no_es_negra(ruta):
+            return ruta
+    borrar_captura(ruta)
+    return None
+
+
 # ---------- el hilo que escucha ----------
 @contextlib.contextmanager
 def abrir_microfono():
@@ -365,7 +439,7 @@ def abrir_microfono():
 
 
 def esperar_llamada(isla, r, idioma, es):
-    """Abre el micrófono, espera 'Vaini' y devuelve la orden. El micrófono se cierra al salir."""
+    """Abre el micrófono, espera 'Vaini' y devuelve (orden, ruta_de_la_captura). El micrófono se cierra al salir."""
     r.pause_threshold = 0.6
     r.non_speaking_duration = 0.4
     r.dynamic_energy_threshold = True
@@ -388,49 +462,35 @@ def esperar_llamada(isla, r, idioma, es):
             llamado, orden = separar_palabra_clave(oido)
             if not llamado:
                 continue
+            captura = capturar_pantalla() if quiere_pantalla() else None   # antes de que aparezca la isla
             isla.cola.put(("listo",))
             if not orden:   # dijo solo "Vaini": ahora espera la orden
                 orden = oir(timeout=7, limite=15)
                 if not orden:
+                    borrar_captura(captura)
                     isla.cola.put(("error", "No te escuché." if es else "I didn't hear you."))
                     continue   # vuelve a esperar la palabra clave
-            return orden
+            return orden, captura
 
 
-def _construir_contexto_isla(user_data, tiene_captura):
-    partes = [
-        "Origen: Isla flotante de voz (modo rápido / segundo plano).",
-        f"Hora local: {cerebro.fecha_hora_actual()}.",
-        f"Usuario: {user_data.get('name', 'usuario')}.",
-    ]
-    if tiene_captura:
-        partes.append(
-            "Se adjunta una captura de pantalla actual del escritorio del usuario; "
-            "úsala solo si aporta contexto relevante a lo que pide y responde de forma breve y clara."
-        )
-    else:
-        partes.append("No se pudo obtener captura de pantalla en este turno.")
-    return " ".join(partes)
+def armar_prompt(orden, captura):
+    # si la orden habla de la pantalla, la captura viaja con ella y se le explica a la IA qué es
+    if captura and PIDE_PANTALLA.search(limpiar(orden)):
+        return (
+            orden + "\n\n(La imagen adjunta es una captura de la pantalla actual del usuario, tomada justo cuando te llamó. "
+            "Es SU pantalla: úsala para responder sobre lo que ve.)\n" + captura
+        ), True
+    return orden, False
 
 
-def atender(isla, sesion, orden, es):
-    isla.cola.put(("pensando", orden))
+def atender(isla, sesion, orden, es, captura=None):
+    prompt, con_pantalla = armar_prompt(orden, captura)
+    isla.cola.put(("pensando", orden, con_pantalla))
     if not cerebro.hay_internet():
         isla.cola.put(("error", "Sin internet ahora mismo." if es else "No internet right now."))
         return
-    try:
-        captura = cerebro.capturar_pantalla()
-    except Exception as e:
-        if DEBUG:
-            print(f"[isla] error captura: {e}", file=sys.stderr, flush=True)
-        captura = None
-    contexto = _construir_contexto_isla(isla.user_data, captura is not None)
     sesion.preparar_turno(prompts.PROMPTS_ESTADO["segundo"])
-    respuesta, _ = sesion.responder(
-        orden,
-        imagenes_extra=[captura] if captura is not None else None,
-        contexto_extra=contexto,
-    )
+    respuesta, _ = sesion.responder(prompt)
     if respuesta is None:
         isla.cola.put(("error", "Los modelos están saturados. Intenta en un momento."))
         return
@@ -448,8 +508,11 @@ def escuchar_siempre(isla, user_data, sesion):
     idioma = "es-ES" if es else "en-US"
     while True:
         try:
-            orden = esperar_llamada(isla, r, idioma, es)
-            atender(isla, sesion, orden, es)
+            orden, captura = esperar_llamada(isla, r, idioma, es)
+            try:
+                atender(isla, sesion, orden, es, captura)
+            finally:
+                borrar_captura(captura)
         except Exception as e:
             print(f"[isla] error: {e}", file=sys.stderr, flush=True)   # queda en vaini.log
             isla.cola.put(("error", f"Algo falló: {e}"))

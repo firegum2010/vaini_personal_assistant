@@ -2,10 +2,10 @@ import json
 import os
 import queue
 import subprocess
-import time
 import threading
-from tkinter import filedialog, messagebox
+import time
 import tkinter as tk
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 from PIL import Image, ImageTk
@@ -128,6 +128,10 @@ class FormularioPerfil(ctk.CTkToplevel):
         self.isla.pack(anchor="w", pady=(2, 2))
         ctk.CTkLabel(interno, text="Arranca sola al iniciar sesión. Usa el micrófono (la voz se reconoce en Google).", anchor="w",
                      text_color="#8b95a7", font=ctk.CTkFont(size=11)).pack(fill="x", pady=(0, 8))
+        self.pantalla = ctk.CTkSwitch(interno, text="La isla puede ver mi pantalla cuando la llamo")
+        self.pantalla.pack(anchor="w", pady=(2, 2))
+        ctk.CTkLabel(interno, text="Solo se envía a la IA si pides algo sobre la pantalla («mira esto»). Nunca se guarda.", anchor="w",
+                     text_color="#8b95a7", font=ctk.CTkFont(size=11)).pack(fill="x", pady=(0, 8))
 
         ctk.CTkLabel(interno, text="Clave de Gemini (API key)", anchor="w").pack(fill="x")
         self.clave = ctk.CTkEntry(interno, show="•", fg_color=FONDO_ELEVADO, border_color=ACENTO_BORDE)
@@ -150,6 +154,7 @@ class FormularioPerfil(ctk.CTkToplevel):
         (self.mic.select if d.get("usemicrophone") == "yes" else self.mic.deselect)()
         self.clave.insert(0, d.get("api_key", ""))
         (self.isla.select if isla_activa else self.isla.deselect)()
+        (self.pantalla.deselect if d.get("verpantalla") == "no" else self.pantalla.select)()
 
     def _cerrar(self):
         if self.primera_vez:   # sin perfil no se puede usar: cerrar la introducción cierra la app
@@ -176,6 +181,7 @@ class FormularioPerfil(ctk.CTkToplevel):
         }
         if self.isla.get():
             nuevos["usemicrophone"] = "yes"   # la isla necesita el micrófono
+        nuevos["verpantalla"] = "yes" if self.pantalla.get() else "no"
         nuevos["background"] = "yes" if self.isla.get() else "no"
         self.destroy()
         self.al_guardar(nuevos)
