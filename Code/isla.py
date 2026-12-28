@@ -2,6 +2,7 @@
 
 Uso:   python isla.py            (déjalo corriendo; o créalo con instalar_lanzador.py --isla)
        python isla.py --debug    (muestra en la terminal lo que cree haber escuchado, para ajustar la palabra clave)
+       python isla.py --probar-captura   (prueba una por una las herramientas de captura de pantalla y dice cuál funciona)
 Necesita: speech_recognition + PyAudio (ya los usa cerebro.py), y opcional python-xlib para las esquinas redondas.
 """
 import contextlib
@@ -318,10 +319,13 @@ class Isla(tk.Tk):
                 elif tipo == "oyendo":
                     self._mostrar("Escuchando…", "", VERDE, pulsa=True)
                 elif tipo == "pensando":
-                    con_pantalla = bool(d[1]) if len(d) > 1 else False
+                    nota = {
+                        "vista": "\n(mirando tu pantalla)",
+                        "fallo": "\n(no pude ver tu pantalla: mira vaini.log o corre isla.py --probar-captura)",
+                    }.get(d[1] if len(d) > 1 else None, "")
                     self._mostrar(
                         "Pensando…",
-                        d[0] + ("\n(mirando tu pantalla)" if con_pantalla else ""),
+                        d[0] + nota,
                         GRIS,
                         pulsa=True,
                         carga=True,
@@ -370,7 +374,7 @@ CAPTURADORES = (
 CARPETA_CAPTURAS = os.path.join(CARPETA, "capturas")
 # si en la orden dices algo de esto, la captura se le manda a la IA; si no, se borra sin enviarla
 PIDE_PANTALLA = re.compile(
-    r"\b(pantalla|ventana|captura|ves|veo|mira|mirar|esto|aqui|aca|leer|lee|traduc\w+|resum\w+|error|abierto|screen)\b"
+    r"\b(pantalla|ventana|captura|ves|veo|mira|mirar|esto|aqui|aca|leer|lee|traduc\w+|resum\w+|error|abierto|screen|dice|significa|sale|pasa)\b"
 )
 
 
@@ -400,11 +404,15 @@ def borrar_captura(ruta):
 
 
 def capturar_pantalla():
-    """Saca una foto de la pantalla ANTES de mostrar la isla (para que no salga en la imagen). Devuelve la ruta o None."""
+    """Saca una foto de la pantalla ANTES de mostrar la isla (para que no salga en la imagen).
+    Devuelve la ruta, o "" si no pudo (el motivo queda en vaini.log)."""
     os.makedirs(CARPETA_CAPTURAS, exist_ok=True)
     ruta = os.path.join(CARPETA_CAPTURAS, f"pantalla_{os.getpid()}.png")
+    motivos = []
     for plantilla in CAPTURADORES:
-        if not shutil.which(plantilla[0]):
+        nombre = plantilla[0]
+        if not shutil.which(nombre):
+            motivos.append(f"{nombre}: no instalado")
             continue
         try:
             subprocess.run(
@@ -415,12 +423,52 @@ def capturar_pantalla():
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as e:
+            motivos.append(f"{nombre}: falló ({type(e).__name__})")
             continue
-        if os.path.exists(ruta) and os.path.getsize(ruta) > 0 and _no_es_negra(ruta):
-            return ruta
+        if not (os.path.exists(ruta) and os.path.getsize(ruta) > 0):
+            motivos.append(f"{nombre}: no creó el archivo")
+            continue
+        if not _no_es_negra(ruta):
+            motivos.append(f"{nombre}: la imagen salió toda negra")
+            continue
+        return ruta
     borrar_captura(ruta)
-    return None
+    print("[isla] no pude capturar la pantalla -> " + " | ".join(motivos) +
+          "   (prueba: python isla.py --probar-captura)", file=sys.stderr, flush=True)
+    return ""
+
+
+def probar_captura():
+    """Diagnóstico: prueba cada herramienta de captura y dice cuál sirve en TU escritorio."""
+    os.makedirs(CARPETA_CAPTURAS, exist_ok=True)
+    print("Sesión:", os.environ.get("XDG_SESSION_TYPE", "?"), "| Escritorio:", os.environ.get("XDG_CURRENT_DESKTOP", "?"), "\n")
+    funciona = []
+    for plantilla in CAPTURADORES:
+        nombre = plantilla[0]
+        if not shutil.which(nombre):
+            print(f"  - {nombre}: NO está instalado")
+            continue
+        ruta = os.path.join(CARPETA_CAPTURAS, f"prueba_{nombre}.png")
+        try:
+            r = subprocess.run([p.replace("{}", ruta) for p in plantilla], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"  - {nombre}: error al ejecutarlo: {e}")
+            continue
+        if r.returncode != 0:
+            print(f"  - {nombre}: falló (código {r.returncode}) {r.stderr.strip()[:200]}")
+        elif not (os.path.exists(ruta) and os.path.getsize(ruta) > 0):
+            print(f"  - {nombre}: no creó la imagen")
+        elif not _no_es_negra(ruta):
+            print(f"  - {nombre}: la imagen salió TODA NEGRA (pasa en Wayland con herramientas de X11)")
+        else:
+            print(f"  - {nombre}: FUNCIONA -> {ruta}")
+            funciona.append(nombre)
+    print()
+    if funciona:
+        print(f"Listo: la isla usará {funciona[0]}. Abre las imágenes de la carpeta capturas/ para verlas y bórralas después.")
+    else:
+        print("Ninguna sirvió. En Ubuntu/GNOME instala:  sudo apt install gnome-screenshot  y vuelve a correr esto.")
 
 
 # ---------- el hilo que escucha ----------
@@ -462,7 +510,7 @@ def esperar_llamada(isla, r, idioma, es):
             llamado, orden = separar_palabra_clave(oido)
             if not llamado:
                 continue
-            captura = capturar_pantalla() if quiere_pantalla() else None   # antes de que aparezca la isla
+            captura = capturar_pantalla() if quiere_pantalla() else None   # None = apagado en Ajustes, "" = no se pudo
             isla.cola.put(("listo",))
             if not orden:   # dijo solo "Vaini": ahora espera la orden
                 orden = oir(timeout=7, limite=15)
@@ -474,18 +522,20 @@ def esperar_llamada(isla, r, idioma, es):
 
 
 def armar_prompt(orden, captura):
-    # si la orden habla de la pantalla, la captura viaja con ella y se le explica a la IA qué es
-    if captura and PIDE_PANTALLA.search(limpiar(orden)):
+    """Devuelve (prompt, estado). estado: "vista" (la captura viaja con la orden), "fallo" (la pedías y no se pudo sacar) o None."""
+    if captura is not None and PIDE_PANTALLA.search(limpiar(orden)):
+        if not captura:
+            return orden, "fallo"
         return (
             orden + "\n\n(La imagen adjunta es una captura de la pantalla actual del usuario, tomada justo cuando te llamó. "
             "Es SU pantalla: úsala para responder sobre lo que ve.)\n" + captura
-        ), True
-    return orden, False
+        ), "vista"
+    return orden, None
 
 
 def atender(isla, sesion, orden, es, captura=None):
-    prompt, con_pantalla = armar_prompt(orden, captura)
-    isla.cola.put(("pensando", orden, con_pantalla))
+    prompt, pantalla = armar_prompt(orden, captura)
+    isla.cola.put(("pensando", orden, pantalla))
     if not cerebro.hay_internet():
         isla.cola.put(("error", "Sin internet ahora mismo." if es else "No internet right now."))
         return
@@ -531,6 +581,9 @@ def una_sola_copia():
 
 def main():
     os.chdir(os.environ.get("VAINI_CARPETA", CARPETA))
+    if "--probar-captura" in sys.argv:
+        probar_captura()
+        return
     candado = una_sola_copia()   # se guarda en una variable para que viva mientras corra el programa
     try:
         with open("user_info.json", "r", encoding="utf-8") as f:
