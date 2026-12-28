@@ -6,14 +6,17 @@
 # NO uses "from seguridad import bloqueado": eso copia el valor y nunca se entera de los cambios.
 
 bloqueado = False
+turno = 0   # sube 1 cada vez que empieza un mensaje nuevo (lo usa explorador.py para contar sus búsquedas)
 
 MENSAJE_BLOQUEO = ("Bloqueado: este mensaje trae contenido externo (página, documento o imagen) "
                    "y por seguridad no puedo ejecutar acciones en este turno.")
 
 
 def bloquear(valor: bool) -> None:
-    global bloqueado
+    global bloqueado, turno
     bloqueado = bool(valor)
+    if not valor:   # bloquear(False) se llama al inicio de cada mensaje
+        turno += 1
 
 
 def confirmar(pregunta: str) -> bool:

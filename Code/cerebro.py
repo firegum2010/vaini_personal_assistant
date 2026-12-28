@@ -8,6 +8,7 @@ import socket
 import seguridad
 import sistema
 from apps import abrir_app
+from explorador import buscar_en_sitio
 #modulo basicos
 import os
 import re
@@ -246,7 +247,7 @@ def crear_chat(client, modelo, instruccion, historial):
     # (la hora NO va aquí: client.chats.create no tiene ese parámetro; viaja dentro de la instruccion)
     return client.chats.create(
         model=modelo,
-        config=types.GenerateContentConfig(system_instruction=instruccion, tools=[abrir_app, *sistema.HERRAMIENTAS]), # aqui van las extenciones de otros coidgo para funciones que peude usar la ia
+        config=types.GenerateContentConfig(system_instruction=instruccion, tools=[abrir_app, buscar_en_sitio, *sistema.HERRAMIENTAS]), # aqui van las extenciones de otros coidgo para funciones que peude usar la ia
         history=historial,
     )
 # funcion para idenificar el error y si de modelo usa otro modelo de respaldo
