@@ -363,7 +363,7 @@ class Isla(tk.Tk):
 
 
 # ---------- la pantalla ----------
-# programas que sacan capturas, en orden de preferencia. En GNOME hace falta: sudo apt install gnome-screenshot
+# programas que sacan capturas, en orden de preferencia (en Wayland se usa el portal de escritorio)
 CAPTURADORES = (
     ["gnome-screenshot", "-f", "{}"],
     ["grim", "{}"],
@@ -403,11 +403,44 @@ def borrar_captura(ruta):
         pass
 
 
+def _es_wayland():
+    return bool(os.environ.get("WAYLAND_DISPLAY")) or os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
+
+
+def _capturar_con_screencast():
+    interprete = "/usr/bin/python3"
+    ayudante = os.path.join(CARPETA, "captura_portal.py")
+    res = subprocess.run(
+        [interprete, ayudante],
+        capture_output=True,
+        text=True,
+        timeout=95,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.strip() or "el portal de capturas rechazó la solicitud")
+    ruta = res.stdout.strip()
+    if not os.path.isfile(ruta) or os.path.getsize(ruta) == 0:
+        raise RuntimeError("el portal no creó la imagen de captura")
+    return ruta
+
+
 def capturar_pantalla():
     """Saca una foto de la pantalla ANTES de mostrar la isla (para que no salga en la imagen).
     Devuelve la ruta, o "" si no pudo (el motivo queda en vaini.log)."""
     os.makedirs(CARPETA_CAPTURAS, exist_ok=True)
     ruta = os.path.join(CARPETA_CAPTURAS, f"pantalla_{os.getpid()}.png")
+    if _es_wayland():
+        try:
+            ruta_portal = _capturar_con_screencast()
+            if not _no_es_negra(ruta_portal):
+                borrar_captura(ruta_portal)
+                raise RuntimeError("ScreenCast devolvió una imagen toda negra")
+            return ruta_portal
+        except (OSError, subprocess.SubprocessError, RuntimeError) as e:
+            print(f"[isla] no pude capturar la pantalla con ScreenCast -> {e}", file=sys.stderr, flush=True)
+            return ""
+
+    borrar_captura(ruta)
     motivos = []
     for plantilla in CAPTURADORES:
         nombre = plantilla[0]
@@ -443,6 +476,20 @@ def probar_captura():
     """Diagnóstico: prueba cada herramienta de captura y dice cuál sirve en TU escritorio."""
     os.makedirs(CARPETA_CAPTURAS, exist_ok=True)
     print("Sesión:", os.environ.get("XDG_SESSION_TYPE", "?"), "| Escritorio:", os.environ.get("XDG_CURRENT_DESKTOP", "?"), "\n")
+    if _es_wayland():
+        try:
+            ruta = _capturar_con_screencast()
+        except (OSError, subprocess.SubprocessError, RuntimeError) as e:
+            print(f"  - ScreenCast: falló: {e}")
+            return
+        if not _no_es_negra(ruta):
+            borrar_captura(ruta)
+            print("  - ScreenCast: la imagen salió TODA NEGRA")
+            return
+        print(f"  - ScreenCast: FUNCIONA -> {ruta}")
+        print("Vaini capturará una imagen y cerrará la sesión de pantalla.")
+        return
+
     funciona = []
     for plantilla in CAPTURADORES:
         nombre = plantilla[0]
@@ -468,7 +515,7 @@ def probar_captura():
     if funciona:
         print(f"Listo: la isla usará {funciona[0]}. Abre las imágenes de la carpeta capturas/ para verlas y bórralas después.")
     else:
-        print("Ninguna sirvió. En Ubuntu/GNOME instala:  sudo apt install gnome-screenshot  y vuelve a correr esto.")
+        print("Ninguna sirvió. Instala una herramienta de captura compatible con tu escritorio y vuelve a correr esto.")
 
 
 # ---------- el hilo que escucha ----------

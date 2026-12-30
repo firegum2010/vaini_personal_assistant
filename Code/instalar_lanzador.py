@@ -9,6 +9,7 @@ Uso (desde la carpeta del proyecto, con el entorno virtual activado):
 (La isla también se puede activar o desactivar desde Ajustes dentro de Vaini.)
 """
 import argparse
+import shutil
 import subprocess
 import sys
 
@@ -34,6 +35,23 @@ PAQUETES_OPCIONALES = [
     "python-xlib",
 ]
 
+PAQUETES_SISTEMA_OPCIONALES = [
+    "python3-dbus",
+    "python3-gi",
+    "python3-gst-1.0",
+    "gstreamer1.0-pipewire",
+    "gstreamer1.0-plugins-base",
+    "gstreamer1.0-plugins-good",
+    "gnome-screenshot",
+    "grim",
+    "spectacle",
+    "scrot",
+    "imagemagick",
+    "wl-clipboard",
+    "xclip",
+    "playerctl",
+]
+
 
 def _instalar_paquetes(paquetes, opcional=False):
     for paquete in paquetes:
@@ -45,10 +63,23 @@ def _instalar_paquetes(paquetes, opcional=False):
                 print(f"[aviso] Falló al instalar '{paquete}' con pip.")
 
 
+def _instalar_paquetes_sistema():
+    if sys.platform != "linux":
+        return
+    if shutil.which("apt-get") is None:
+        print("[aviso] No se encontró apt-get. Instala manualmente los programas opcionales del sistema.")
+        return
+    res = subprocess.run(["sudo", "apt-get", "install", "-y", *PAQUETES_SISTEMA_OPCIONALES], text=True)
+    if res.returncode != 0:
+        print("[aviso] No se pudieron instalar algunos programas opcionales del sistema.")
+
+
 def instalar_modulos():
     print("Instalando módulos necesarios de Python...")
     _instalar_paquetes(PAQUETES_PIP, opcional=False)
     _instalar_paquetes(PAQUETES_OPCIONALES, opcional=True)
+    print("Instalando programas opcionales del sistema...")
+    _instalar_paquetes_sistema()
 
 
 def main():

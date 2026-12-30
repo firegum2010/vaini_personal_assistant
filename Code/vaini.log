@@ -70,3 +70,25 @@ Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
 Vaini ya está escuchando en segundo plano.
 --- lun 28 dic 2026 16:14:20 -05 ---
 --- lun 28 dic 2026 16:54:58 -05 ---
+--- lun 28 dic 2026 17:50:12 -05 ---
+Vaini ya está escuchando en segundo plano.
+--- lun 28 dic 2026 17:50:37 -05 ---
+--- lun 28 dic 2026 17:51:02 -05 ---
+--- mar 29 dic 2026 12:34:14 -05 ---
+Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
+[isla] no pude capturar la pantalla -> gnome-screenshot: no instalado | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: no instalado | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mar 29 dic 2026 16:33:23 -05 ---
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mié 30 dic 2026 11:25:10 -05 ---
+Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mié 30 dic 2026 11:27:39 -05 ---
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: falló (CalledProcessError) | spectacle: falló (CalledProcessError) | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)

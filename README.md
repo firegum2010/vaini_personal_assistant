@@ -39,7 +39,10 @@ Programas del sistema que `pip` no instala:
 
 ```bash
 sudo apt install python3-tk portaudio19-dev tesseract-ocr tesseract-ocr-spa \
-                 wl-clipboard xclip gnome-screenshot
+                 wl-clipboard xclip python3-dbus python3-gi \
+                 python3-gst-1.0 gstreamer1.0-pipewire \
+                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+                 gnome-screenshot grim spectacle scrot imagemagick playerctl
 ```
 
 Voces de Piper: descarga una voz en español (por ejemplo `es_AR-daniela-high`) y ponla en la carpeta `voces/`.
