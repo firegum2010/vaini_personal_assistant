@@ -71,12 +71,12 @@ def buscar_app(apps_disponibles, nombre_app):
     for nombre in apps_disponibles:
         for palabra in nombre.split():
             palabras.setdefault(palabra, nombre)
-    matches = difflib.get_close_matches(texto, list(palabras), n=1, cutoff=0.6)
+    matches = difflib.get_close_matches(texto, list(palabras), n=1, cutoff=0.5)
     if matches:
         return apps_disponibles[palabras[matches[0]]]
 
     # 3. último intento: contra el nombre completo
-    matches = difflib.get_close_matches(texto, list(apps_disponibles), n=1, cutoff=0.6)
+    matches = difflib.get_close_matches(texto, list(apps_disponibles), n=1, cutoff=0.5)
     if matches:
         return apps_disponibles[matches[0]]
 
