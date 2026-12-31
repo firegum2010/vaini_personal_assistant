@@ -116,6 +116,18 @@ class Isla(tk.Tk):
                                font=("Sans", 11, "bold"), anchor="w")
         self.cuerpo = tk.Label(self, text="", bg=FONDO_BOT, fg="#dce3f0",
                                font=("Sans", 11), justify="left", anchor="nw")
+        self.confirmacion = tk.Frame(self, bg=FONDO_BOT)
+        self.confirmacion_texto = tk.Text(
+            self.confirmacion, bg=FONDO_BOT, fg="#dce3f0",
+            font=("Sans", 11), wrap="word", relief="flat", bd=0,
+            highlightthickness=0, padx=0, pady=0,
+        )
+        self.confirmacion_scroll = tk.Scrollbar(
+            self.confirmacion, orient="vertical", command=self.confirmacion_texto.yview,
+        )
+        self.confirmacion_texto.configure(yscrollcommand=self.confirmacion_scroll.set)
+        self.confirmacion_texto.pack(side="left", fill="both", expand=True)
+        self.confirmacion_scroll.pack(side="right", fill="y")
         self.barra = tk.Canvas(self, height=4, bg="#161c2b", highlightthickness=0)   # barra de carga
         self.carga_id = 0
 
@@ -259,16 +271,24 @@ class Isla(tk.Tk):
 
         self.botones.place_forget()
         self.cuerpo.place_forget()
+        self.confirmacion.place_forget()
         if cuerpo:
             ancho = ANCHO_GRANDE
-            self.cuerpo.configure(wraplength=ancho - 48)
-            self.cuerpo.place(x=24, y=44)
-            self.update_idletasks()
-            alto = 44 + self.cuerpo.winfo_reqheight() + 20
             if botones:
-                self.botones.place(x=ancho // 2 - 96, y=alto)
-                alto += 50
-            alto = min(max(alto, 96), 440)
+                self.confirmacion_texto.configure(state="normal")
+                self.confirmacion_texto.delete("1.0", "end")
+                self.confirmacion_texto.insert("1.0", cuerpo)
+                self.confirmacion_texto.configure(state="disabled")
+                alto_texto = 230
+                y_botones = 44 + alto_texto + 12
+                self.confirmacion.place(x=24, y=44, width=ancho - 48, height=alto_texto)
+                self.botones.place(x=ancho // 2 - 96, y=y_botones)
+                alto = y_botones + 50
+            else:
+                self.cuerpo.configure(wraplength=ancho - 48)
+                self.cuerpo.place(x=24, y=44)
+                self.update_idletasks()
+                alto = min(max(44 + self.cuerpo.winfo_reqheight() + 20, 96), 440)
         else:
             ancho, alto = 230, ALTO_CHICO + 4
         if carga:

@@ -92,3 +92,18 @@ Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
 [isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
 [isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: no instalado | spectacle: no instalado | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
 [isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: falló (CalledProcessError) | spectacle: falló (CalledProcessError) | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mié 30 dic 2026 13:43:35 -05 ---
+Vaini ya está escuchando en segundo plano.
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: falló (CalledProcessError) | spectacle: falló (CalledProcessError) | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mié 30 dic 2026 13:50:53 -05 ---
+Vaini ya está escuchando en segundo plano.
+[isla] no pude capturar la pantalla -> gnome-screenshot: falló (TimeoutExpired) | grim: falló (CalledProcessError) | spectacle: falló (CalledProcessError) | scrot: no instalado | import: no instalado   (prueba: python isla.py --probar-captura)
+--- mié 30 dic 2026 13:53:43 -05 ---
+Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
+--- mié 30 dic 2026 13:54:22 -05 ---
+Vaini ya está escuchando en segundo plano.
+XIO:  fatal IO error 104 (Connection reset by peer) on X server ":0"
+      after 22973 requests (22972 known processed) with 8 events remaining.
+--- jue 31 dic 2026 10:49:32 -05 ---
+Vaini escucha en segundo plano. Di «Vaini». (Ctrl+C para salir)
+--- jue 31 dic 2026 12:15:09 -05 ---
